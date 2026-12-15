@@ -3,6 +3,7 @@
   "name": "sms-inbox-preview",
   "main": "worker.js",
   "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,
   "containers": [{
     "class_name": "InboxPreview",

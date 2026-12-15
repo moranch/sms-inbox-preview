@@ -39,6 +39,8 @@ API Key 属于开发者账号，不是用户填写的短效卡密。不要把真
 
 直接上传完整的 sms-inbox-cf-pages.zip，保留根目录的 _worker.js。部署后在 Pages 项目的 Settings → Variables and Secrets 中设置 Secret GIEMA_API_KEY，再重新部署，使密钥绑定生效。
 
+在 Pages 的运行时兼容性标志中添加 fetch_redirect_error，使服务端可以拒绝上游重定向。普通 Workers 和 Containers 的配置文件已包含该标志。
+
 页面、只读统计和真实业务接口由打包后的 _worker.js 提供。已有源码修改后运行：
 
 ```sh
