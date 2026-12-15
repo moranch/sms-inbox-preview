@@ -25,6 +25,16 @@ API Key 属于开发者账号，不是用户填写的短效卡密。不要把真
 
 卡密和 API Key 不保存在浏览器存储中。浏览器标签页的 sessionStorage 只保留会话标识、卡密哈希、渠道与次数。API Key 由服务端用于 Bearer 鉴权，不返回前端。配置丢失或密钥失效时显示具体原因，不生成演示号码。
 
+## Cloudflare Workers（默认部署）
+
+默认使用普通 Workers 和静态资源，不需要 Docker 或 Containers 付费计划。页面、公开统计和真实接码接口全部由同一个 Worker 提供。
+
+连接 GitHub 仓库到 Workers Builds，Worker 名称填写 sms-inbox-preview，生产分支选择 main，根目录填写 /，构建命令留空，部署命令填写 npx wrangler deploy。Wrangler 会自动运行 npm run build:pages 并绑定 ASSETS；服务端代码不会作为静态文件上传。
+
+在 Worker 设置中的“运行时变量和密钥”添加生产环境 Secret GIEMA_API_KEY 并部署，使密钥生效。不要只在构建变量中添加。首次验证 /api/sms/config 返回 configured=true 后再进行取号。
+
+本机发布：npm ci，随后 npx wrangler login、npx wrangler secret put GIEMA_API_KEY、npm run deploy。以后推送到 main 将自动部署。
+
 ## Cloudflare Pages
 
 直接上传完整的 sms-inbox-cf-pages.zip，保留根目录的 _worker.js。部署后在 Pages 项目的 Settings → Variables and Secrets 中设置 Secret GIEMA_API_KEY，再重新部署，使密钥绑定生效。
@@ -40,7 +50,7 @@ npm run build:pages
 
 ## Cloudflare Containers
 
-把容器源码包解压到独立的 GitHub/GitLab 仓库，连接 Cloudflare Workers Builds。Wrangler 配置、Dockerfile 和 package.json 位于仓库根目录。Worker 名称为 sms-inbox-preview，构建命令留空，部署命令填写 npx wrangler deploy。
+Containers 需要开通 Workers 付费计划。默认部署不使用容器，容器配置单独保存在 wrangler.containers.jsonc。需要容器时连接 Cloudflare Workers Builds，Worker 名称为 sms-inbox-preview，构建命令留空，部署命令填写 npx wrangler deploy --config wrangler.containers.jsonc。
 
 在 Worker 的 Settings → Variables and Secrets 添加 Secret GIEMA_API_KEY。首次部署可不填真实卡密，只检查 /api/sms/config 是否返回 configured=true。/health 只表示服务运行，不证明密钥有效。
 
@@ -51,7 +61,7 @@ npm ci
 npx wrangler login
 npx wrangler secret put GIEMA_API_KEY
 npm run check:image
-npm run deploy
+npm run deploy:containers
 ```
 
 真实接码接口在 Worker 层转发。卡密、浏览器 Cookie 和无关请求头不会送进容器。容器运行 Python 静态服务和公开统计代理。

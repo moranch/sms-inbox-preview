@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "sms-inbox-preview",
+  "main": "worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "containers": [{
+    "class_name": "InboxPreview",
+    "scheduling_policy": "durable_object",
+    "images": { "base": { "dockerfile": "./Dockerfile" } }
+  }],
+  "durable_objects": {
+    "bindings": [{ "name": "INBOX", "class_name": "InboxPreview" }]
+  },
+  "exports": { "InboxPreview": { "type": "durable-object", "storage": "sqlite" } }
+}
