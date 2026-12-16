@@ -87,6 +87,20 @@ class ApiTests(unittest.TestCase):
         self.assertIsNone(value["phones"][0]["expires_at"])
         self.assertNotIn("secret", value["phones"][0])
 
+    def test_country_options_and_selected_country(self):
+        self.reply({"poll_seconds": 5, "channels": [{"id": "channel2", "enabled": True,
+                    "default_country": 16, "countries": [{"id": 187, "name": "美国"}, {"id": 16, "name": "英国"}, {"id": 999}]}]})
+        config = sms.call("store/config")[1]
+        self.assertEqual([country["id"] for country in config["channels"][0]["countries"]], [187, 16])
+        self.assertEqual(config["channels"][0]["default_country"], 16)
+        self.reply({"status": "active", "phone": "447700900123", "country": 16})
+        code, result, _ = sms.call("store/start", {"card": "TEST_CARD", "channel": "channel2", "country": 16})
+        self.assertEqual(code, 200)
+        self.assertEqual(result["country"], 16)
+        self.assertEqual(json.loads(self.opener.open.call_args.args[0].data)["country"], 16)
+        for country in (True, "16", 999):
+            self.assertEqual(sms.call("store/start", {"card": "TEST_CARD", "country": country})[0], 422)
+
     def test_bad_input_and_unknown_routes_never_reach_network(self):
         for route, data in [
             ("store/start", {"card": "has space"}),

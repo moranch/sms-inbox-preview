@@ -238,3 +238,21 @@ html:lang(en) .feed-row{grid-template-columns:1fr 19% 30%}
 #modal-body form label{display:block;font-size:14px;margin:14px 0}
 #modal-body form input{display:block;border:1px solid #bacfbe;border-radius:9px;padding:10px 12px;width:100%;margin-top:5px;background:white}
 @media(max-width:460px){.sms-phone{font-size:19px}.sms-code{font-size:25px}.sms-actions{gap:7px 14px}.sms-copy{font-size:12px;padding:7px 9px}.sms-result{padding:12px}}
+.country-picker{margin-top:12px;font-size:13px;color:var(--muted)}
+.country-picker .live-channels{margin-top:6px}
+.country-picker button{flex:0 1 auto;padding:8px 18px;min-height:38px}
+.confirmation-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+#number-confirm-body p{font-size:14px;line-height:1.7;margin-top:12px}
+.confirmation-actions .sms-submit,#repeat-start{background:var(--green);color:#fff;border-color:var(--green)}
+#repeat-dialog{width:min(560px,calc(100% - 24px))}
+#repeat-dialog h3{font-size:15px;margin-bottom:12px}
+.repeat-intro{font-size:14px;line-height:1.7;color:var(--muted)}
+#repeat-dialog form{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+#repeat-dialog label{display:block;font-size:13px;margin:12px 0 6px}
+#repeat-dialog input{width:100%;min-width:0;border:1px solid #bacfbe;border-radius:9px;padding:11px 12px;font-size:15px;background:#fff}
+#repeat-dialog input:focus{outline:2px solid #34865c;outline-offset:2px}
+.repeat-input-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}
+#repeat-history{max-height:210px;overflow:auto}
+#repeat-result:empty{display:none}
+#repeat-dialog button:disabled{opacity:.55;cursor:not-allowed}
+#rebind{font-weight:600}

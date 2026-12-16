@@ -11,7 +11,7 @@ jobs = {}
 session = "test_session_" + "x" * 24
 def invoke(route, data=None):
     if route == "store/config":
-        return 200, {"configured":True,"channels":[{"id":"channel1","name":"渠道一","enabled":True},{"id":"channel2","name":"渠道二","enabled":True}],
+        return 200, {"configured":True,"channels":[{"id":"channel1","name":"渠道一","enabled":True},{"id":"channel2","name":"渠道二","enabled":True,"default_country":187,"countries":[{"id":187,"name":"美国"},{"id":16,"name":"英国"}]}],
                      "poll_seconds":2,"rotate_seconds":1,"max_attempts":3,"maintenance":False,"default_channel":"channel1"},0
     try:
         sms_proxy.validate_payload(route, data)
@@ -27,23 +27,24 @@ def invoke(route, data=None):
     existing = jobs.get(key)
     if route.endswith("start") or route.endswith("rotate"):
         if not existing:
-            jobs[key] = {"attempt":1,"queries":0,"channel":data.get("channel","channel1"),"phone":data.get("phone","12025550148")}
+            country=data.get("country",187)
+            jobs[key] = {"attempt":1,"queries":0,"channel":data.get("channel","channel1"),"country":country,"phone":data.get("phone","447700900123" if country==16 else "12025550148")}
         elif route.endswith("rotate"):
             if data.get("expectedAttempt") != existing["attempt"]:
                 return 409, {"detail":"先恢复最新状态"},0
-            existing.update(attempt=existing["attempt"]+1,queries=0,phone="12025550149",channel=data.get("channel","channel1"))
+            existing.update(attempt=existing["attempt"]+1,queries=0,phone="12025550149",channel=data.get("channel","channel1"),country=data.get("country",existing["country"]))
         job = jobs[key]
         if key == "TIMEOUT_CARD" and not existing:
             return 504, {"detail":"结果待确认，请恢复查询","uncertain":True},0
         return 200, {"session":session,"phone":job["phone"],"attempt":job["attempt"],"status":"active" if kind=="store" else "wait",
-                     "channel":job["channel"],"canChange":kind=="store","switchInSeconds":1,"pollAfter":2,"consumed":False,"terminal":False},0
+                     "channel":job["channel"],"country":job["country"],"canChange":kind=="store","switchInSeconds":1,"pollAfter":2,"consumed":False,"terminal":False},0
     if not existing:
         return 409, {"detail":"不存在任务"},0
     existing["queries"] += 1
     complete = existing["queries"] >= (2 if kind == "rebind" or key == "TIMEOUT_CARD" else 4)
     return 200, {"session":session,"attempt":existing["attempt"],"phone":existing["phone"],"code":"654321" if complete else "",
                  "status":"ok" if complete else "active","consumed":complete,"terminal":complete,
-                 "canChange":not complete and kind=="store","channel":existing["channel"],"pollAfter":2},0
+                 "canChange":not complete and kind=="store","channel":existing["channel"],"country":existing["country"],"pollAfter":2},0
 
 serve.sms_proxy.call = invoke
 def snapshot(key):

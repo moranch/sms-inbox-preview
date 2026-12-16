@@ -2,7 +2,7 @@ const BASE='https://giema.nxfl.eu.cc/api/v1/';
 const postRoutes=new Set(['store/start','store/status','store/rotate','rebind/lookup','rebind/start','rebind/status']);
 const mutations=new Set(['store/start','store/rotate','rebind/start']);
 const boolFields=['consumed','terminal','canCancel','canChange','waitingCancellation','resumed','attemptsExhausted','expired','usable','expiry_known'];
-const numberFields=['attempt','maxAttempts','attemptCount','remainingAttempts','switchInSeconds','pollAfter','expires_at','orderId','remaining','waitSeconds'];
+const numberFields=['attempt','maxAttempts','attemptCount','remainingAttempts','switchInSeconds','pollAfter','expires_at','orderId','remaining','waitSeconds','country'];
 const textFields=['session','phoneNumber','phone','code','status','channel'];
 const configCache=new Map();
 const headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff'};
@@ -12,7 +12,7 @@ export function validatePayload(route,body){
   assert(body&&typeof body==='object'&&!Array.isArray(body),'JSON 请求无效');
   const allowed=new Set(['card']);
   if(route!=='rebind/lookup')allowed.add('session');
-  if(route.startsWith('store/')){allowed.add('channel');allowed.add('expectedAttempt');}
+  if(route.startsWith('store/')){allowed.add('channel');allowed.add('expectedAttempt');allowed.add('country');}
   if(route==='rebind/start')allowed.add('phone');
   assert(Object.keys(body).every(k=>allowed.has(k)),'请求包含不支持的参数');
   assert(typeof body.card==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(body.card),'卡密格式无效，请填写 1–64 位字母、数字、下划线或横线');
@@ -20,14 +20,22 @@ export function validatePayload(route,body){
   if(body.expectedAttempt!=null)assert(Number.isInteger(body.expectedAttempt)&&body.expectedAttempt>=1&&body.expectedAttempt<=100001,'取号次数格式无效');
   if(route==='store/rotate')assert(body.expectedAttempt!=null,'换号前请先恢复最新状态');
   assert(body.channel==null||['channel1','channel2'].includes(body.channel),'接码渠道无效');
+  if(body.country!=null)assert(Number.isInteger(body.country)&&[187,16].includes(body.country)&&body.channel!=='channel1','号码国家无效，请选择渠道二的美国或英国');
   if(route==='rebind/start')assert(typeof body.phone==='string'&&/^\+?[0-9]{5,20}$/.test(body.phone),'请输入包含国家区号的历史手机号');
   return body;
 }
 function cleanConfig(raw){
   assert(Array.isArray(raw?.channels),'invalid config');
-  const channels=raw.channels.filter(c=>c&&['channel1','channel2'].includes(c.id)).map(c=>({
-    id:c.id,name:String(c.name||c.id).slice(0,60),enabled:c.enabled===true
-  }));
+  const channels=raw.channels.filter(c=>c&&['channel1','channel2'].includes(c.id)).map(c=>{
+    const channel={id:c.id,name:String(c.name||c.id).slice(0,60),enabled:c.enabled===true};
+    if(c.id==='channel2'){
+      channel.countries=(Array.isArray(c.countries)?c.countries:[{id:187,name:'美国'}])
+        .filter(country=>country&&[187,16].includes(country.id))
+        .map(country=>({id:country.id,name:String(country.name||country.id).slice(0,60)}));
+      channel.default_country=channel.countries.some(country=>country.id===c.default_country)?c.default_country:channel.countries[0]?.id??187;
+    }
+    return channel;
+  });
   assert(channels.length&&Number.isFinite(raw.poll_seconds)&&raw.poll_seconds>0&&raw.poll_seconds<=86400,'invalid interval');
   return {configured:true,channels,poll_seconds:Math.max(2,raw.poll_seconds),
     rotate_seconds:Math.max(0,raw.rotate_seconds||0),maintenance:raw.maintenance===true,

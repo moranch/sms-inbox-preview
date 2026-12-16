@@ -59,3 +59,20 @@ test('config, lookup and secondary SMS preserve authoritative state',async t=>{
   const started=await (await handleSms(req('rebind/start',{card:'NEW_CARD',phone:'+12025550148'}),env)).json();assert.equal(started.terminal,false);
   const finished=await (await handleSms(req('rebind/status',{card:'NEW_CARD',session:'s'.repeat(32)}),env)).json();assert.equal(finished.code,'987654');assert(finished.consumed);
 });
+
+test('country options and actual order country are preserved without accepting invalid countries',async t=>{
+  let outgoing;
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    outgoing=options;
+    return Response.json(url.endsWith('config')?{poll_seconds:5,channels:[{id:'channel2',enabled:true,default_country:16,countries:[{id:187,name:'美国'},{id:16,name:'英国'},{id:999,name:'unsupported'}]}]}:
+      {status:'active',phone:'447700900123',country:16,channel:'channel2'});
+  });
+  const config=await (await handleSms(req('config'),{GIEMA_API_KEY:'country_test_key'})).json();
+  assert.deepEqual(config.channels[0].countries.map(c=>c.id),[187,16]);
+  assert.equal(config.channels[0].default_country,16);
+  const response=await handleSms(req('store/start',{card:'TEST_CARD',channel:'channel2',country:16}),env);
+  assert.equal((await response.json()).country,16);
+  assert.equal(JSON.parse(outgoing.body).country,16);
+  for(const body of [{card:'TEST_CARD',country:'16'},{card:'TEST_CARD',country:999},{card:'TEST_CARD',channel:'channel1',country:16}])
+    assert.equal((await handleSms(req('store/start',body),env)).status,422);
+});

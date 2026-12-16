@@ -8,15 +8,17 @@ function sandbox() {
   const elements=new Map();
   const element=id=>{
     if(!elements.has(id))elements.set(id,{
-      value:'',disabled:false,readOnly:false,type:'password',hidden:false,
+      value:'',disabled:false,readOnly:false,type:'password',hidden:false,open:false,children:[],
       querySelector:()=>({setAttribute(){}}),setAttribute(){},addEventListener(){},
+      append(...children){this.children.push(...children)},replaceChildren(...children){this.children=children},
+      showModal(){this.open=true},close(){this.open=false},focus(){},
     });
     return elements.get(id);
   };
   const context=vm.createContext({
     $:element,all:()=>[],read:()=>null,save(){},tr:zh=>zh,
     crypto:webcrypto,TextEncoder,window:{addEventListener(){}},
-    document:{addEventListener(){}},setInterval(){},setTimeout(){},clearTimeout(){},
+    document:{hidden:false,addEventListener(){},createElement:()=>element('created-'+elements.size)},setInterval(){},setTimeout(){},clearTimeout(){},
     lang:'zh',
   });
   const src=readFileSync(new URL('../inbox.js',import.meta.url),'utf8')
@@ -109,4 +111,78 @@ test('a requested switch waits for the current poll and uses the newly returned 
   assert.equal(run('task.phoneNumber'),'12025550149');
   assert.equal(run('busy'),false);
   assert.equal(run('backgroundQuery'),false);
+});
+
+test('number requests require confirmation and cancellation sends nothing',async()=>{
+  const {run,element}=sandbox();
+  element('card').value='TEST_CARD';
+  run(`var calls=[];run=async(action,extra)=>calls.push({action,extra});updateControls();askNumber('start')`);
+  assert.equal(element('number-confirm').open,true);
+  assert.equal(run('calls.length'),0);
+  run(`$('number-cancel').onclick()`);
+  assert.equal(element('number-confirm').open,false);
+  assert.equal(run('calls.length'),0);
+  run(`askNumber('start');$('number-accept').onclick()`);
+  assert.equal(run('calls.length'),1);
+  assert.equal(run('calls[0].action'),'start');
+});
+
+test('confirmation rejects changed attempts or hidden pages',()=>{
+  const {run,element}=sandbox();element('card').value='TEST_CARD';
+  run(`var calls=[];run=async()=>calls.push(true);task={card:'TEST_CARD',channel:'channel1',attempt:1,canChange:true,status:'active'};updateControls();askNumber('rotate');task.attempt=2;$('number-accept').onclick()`);
+  assert.equal(run('calls.length'),0);
+  run(`updateControls();askNumber('rotate');document.hidden=true;$('number-accept').onclick()`);
+  assert.equal(run('calls.length'),0);
+});
+
+test('country selection reaches store mutations and remains selected during background status',async()=>{
+  const {run,element}=sandbox();element('card').value='TEST_CARD';
+  run(`config.channels.push({id:'channel2',enabled:true,countries:[{id:187},{id:16}]});
+    selected='channel2';selectedCountry=16;selectionTouched=true;var calls=[];
+    request=async(route,payload)=>{calls.push({route,payload});return {status:'active',channel:'channel2',country:16,phone:'447700900123',attempt:1,canChange:true}};`);
+  await run(`run('start')`);
+  assert.equal(run('calls[0].payload.country'),16);
+  run(`selectedCountry=187`);
+  await run(`acceptState({status:'active',channel:'channel2',country:16,phone:'447700900123'},'TEST_CARD','store')`);
+  assert.equal(run('selectedCountry'),187);
+  assert.equal(run('task.country'),16);
+});
+
+test('repeat SMS stays available after a store task and never uses its card or session',async()=>{
+  const {run,element}=sandbox();
+  run(`task={card:'TEST_CARD',session:'store_session',phone:'12025550148',status:'ok',code:'111111',consumed:true};
+    var calls=[];request=async(route,payload)=>{calls.push({route,payload});return {session:'repeat_session',status:'wait',phone:'12025550148',terminal:false}};
+    drawRepeat=()=>{};updateControls()`);
+  assert.equal(element('rebind').disabled,false);
+  element('repeat-phone').value='+12025550148';element('repeat-card').value='NEW_CARD';
+  await run(`runRepeat('start')`);
+  assert.equal(run('calls[0].route'),'rebind/start');
+  assert.equal(run('calls[0].payload.card'),'NEW_CARD');
+  assert.equal(run('calls[0].payload.session'),undefined);
+  assert.equal(run('task.card'),'TEST_CARD');
+  assert.equal(run('task.code'),'111111');
+  assert.equal(run('repeatTask.card'),'NEW_CARD');
+});
+
+test('uncertain repeat creation is recovered with status and cannot start again',async()=>{
+  const {run,element}=sandbox();
+  element('repeat-phone').value='+12025550148';element('repeat-card').value='NEW_CARD';
+  run(`var calls=[];drawRepeat=()=>{};request=async(route,payload)=>{
+    calls.push({route,payload});if(calls.length===1)throw Object.assign(Error('Timeout'),{uncertain:true});
+    return {session:'repeat_session',status:'wait',phone:'12025550148',terminal:false};};`);
+  await run(`runRepeat('start')`);await run(`runRepeat('start')`);
+  assert.equal(run('calls.length'),1);
+  await run(`runRepeat('status')`);
+  assert.equal(run('calls[1].route'),'rebind/status');
+  assert.equal(run('repeatTask.uncertain'),false);
+  assert.equal(run('repeatRef.session'),'repeat_session');
+});
+
+test('an unresolved repeat reference blocks a different card after refresh',async()=>{
+  const {run,element}=sandbox();
+  element('repeat-phone').value='+12025550148';element('repeat-card').value='DIFFERENT_CARD';
+  run(`repeatRef={hash:'previous_card_hash'};var calls=[];request=async(...args)=>calls.push(args);updateRepeatControls()`);
+  assert.equal(element('repeat-start').disabled,true);
+  await run(`runRepeat('start')`);await run(`runRepeat('status')`);
+  assert.equal(run('calls.length'),0);
 });

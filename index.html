@@ -84,10 +84,14 @@
           <span id="service-state" class="card-state">正在连接服务…</span>
         </div>
         <div class="live-channels" role="group" aria-label="接码渠道" id="channels"></div>
+        <div id="country-picker" class="country-picker" hidden>
+          <span data-en="Number country">号码国家</span>
+          <div class="live-channels" role="group" aria-label="号码国家" data-aria-en="Number country" id="countries"></div>
+        </div>
         <div class="card-controls">
           <div class="card-input">
             <svg class="icon" aria-hidden="true"><use href="#i-key"/></svg>
-            <input id="card" type="password" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off" aria-describedby="card-note" placeholder="请输入卡密">
+            <input id="card" type="password" maxlength="64" autocomplete="new-password" spellcheck="false" autocapitalize="none" autocorrect="off" aria-describedby="card-note" placeholder="请输入卡密">
             <button type="button" class="icon-btn" id="clear-card" hidden aria-label="清空卡密" data-aria-en="Clear card"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
             <button type="button" class="icon-btn" id="reveal-card" aria-label="显示卡密" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
           </div>
@@ -97,7 +101,7 @@
         <div class="sms-actions">
           <button type="button" class="link" id="recover" disabled>恢复 / 查询</button>
           <button type="button" class="link" id="lookup" disabled>旧号码 / 到期查询</button>
-          <button type="button" class="link" id="rebind" disabled>二次接码</button>
+          <button type="button" class="link" id="rebind" aria-haspopup="dialog" aria-controls="repeat-dialog">二次接码</button>
         </div>
         <p id="sms-error" class="sms-error" role="alert" hidden></p>
         <div id="sms-result" class="sms-result" aria-live="polite"></div>
@@ -181,6 +185,47 @@
     <button type="button" class="icon-btn x" aria-label="关闭" data-aria-en="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
   </header>
   <div id="modal-body"></div>
+</dialog>
+<dialog id="number-confirm" aria-labelledby="number-confirm-title" aria-describedby="number-confirm-body">
+  <header class="modal-head"><h2 id="number-confirm-title">确认获取新号码？</h2></header>
+  <div id="number-confirm-body"></div>
+  <div class="confirmation-actions">
+    <button type="button" class="sms-copy" id="number-cancel">取消</button>
+    <button type="button" class="sms-submit" id="number-accept">确认获取</button>
+  </div>
+</dialog>
+<dialog id="repeat-dialog" aria-labelledby="repeat-title">
+  <header class="split modal-head">
+    <h2 id="repeat-title" data-en="Receive another code">二次验证接码</h2>
+    <button type="button" class="icon-btn" id="repeat-close" aria-label="关闭二次接码窗口" data-aria-en="Close repeat SMS"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </header>
+  <p class="repeat-intro" data-en="Use a historical number with a new card. One credit is consumed when a new code arrives.">使用历史号码和一张新卡密，收到本次新验证码后核销 1 次额度。</p>
+  <div id="repeat-result" class="sms-result" aria-live="polite"></div>
+  <form id="repeat-lookup-form" autocomplete="off">
+    <h3 data-en="Find a historical number">查询历史号码</h3>
+    <label for="repeat-source" data-en="Original short-term card">原短效卡密</label>
+    <div class="repeat-input-row">
+      <input id="repeat-source" type="password" maxlength="64" autocomplete="new-password" spellcheck="false" placeholder="输入曾获取该号码的原卡密">
+      <button type="submit" class="sms-copy" id="repeat-lookup">查询号码</button>
+    </div>
+    <p class="sms-meta" data-en="This lookup does not start a task or consume credit.">查询不创建任务、不扣次数，也可直接填写下方历史号码。</p>
+    <div id="repeat-history" aria-live="polite"></div>
+  </form>
+  <form id="repeat-start-form" autocomplete="off">
+    <h3 data-en="Start with a new card">使用新卡密接码</h3>
+    <label for="repeat-phone" data-en="Historical phone with country code">历史手机号（含国家区号）</label>
+    <input id="repeat-phone" type="tel" maxlength="40" autocomplete="off" placeholder="例如 +12025550148">
+    <label for="repeat-card" data-en="New short-term card">新短效卡密</label>
+    <input id="repeat-card" type="password" maxlength="64" autocomplete="new-password" spellcheck="false" placeholder="输入本次使用的新卡密">
+    <div class="sms-actions">
+      <button type="submit" class="sms-submit" id="repeat-start">开始二次接码</button>
+      <button type="button" class="sms-copy" id="repeat-recover">恢复 / 查询本次任务</button>
+      <button type="button" class="sms-copy" id="repeat-reset" hidden>使用另一张新卡</button>
+    </div>
+  </form>
+  <p class="sms-meta" data-en="The service verifies that the historical number belongs to this service account. Records from the provider's own webpage may require the original browser.">服务会核验原号码归属。在服务方网页使用过的号码，可能需要返回原浏览器操作。</p>
+  <p id="repeat-error" class="sms-error" role="alert" hidden></p>
+  <p class="sms-meta" data-en="Closing this window does not cancel or refund a submitted task. Reopen it with the same new card to recover.">关闭弹窗不会取消已提交的任务或退款。重新打开后，使用同一张新卡恢复查询。</p>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body>

@@ -50,7 +50,7 @@ def validate_payload(route, data):
     if route != "rebind/lookup":
         allowed.add("session")
     if route.startswith("store/"):
-        allowed |= {"expectedAttempt", "channel"}
+        allowed |= {"expectedAttempt", "channel", "country"}
     if route == "rebind/start":
         allowed.add("phone")
     if data.keys() - allowed:
@@ -68,6 +68,9 @@ def validate_payload(route, data):
         raise ValueError("换号前请先恢复最新状态")
     if data.get("channel") not in (None, "channel1", "channel2"):
         raise ValueError("接码渠道无效")
+    country = data.get("country")
+    if country is not None and (type(country) is not int or country not in (187, 16) or data.get("channel") == "channel1"):
+        raise ValueError("号码国家无效，请选择渠道二的美国或英国")
     if route == "rebind/start":
         if not isinstance(data.get("phone"), str) or not re.fullmatch(r"\+?[0-9]{5,20}", data["phone"]):
             raise ValueError("请输入包含国家区号的历史手机号")
@@ -77,7 +80,7 @@ def validate_payload(route, data):
 BOOL_FIELDS = {"consumed", "terminal", "canCancel", "canChange", "waitingCancellation",
                "resumed", "attemptsExhausted", "expired", "usable", "expiry_known"}
 COUNT_FIELDS = {"attempt", "maxAttempts", "attemptCount", "remainingAttempts", "switchInSeconds",
-                "pollAfter", "expires_at", "orderId", "remaining", "waitSeconds"}
+                "pollAfter", "expires_at", "orderId", "remaining", "waitSeconds", "country"}
 TEXT_FIELDS = {"session", "phoneNumber", "phone", "code", "status", "channel"}
 
 
@@ -98,6 +101,16 @@ def clean_config(raw):
         raise ValueError("invalid config")
     channels = [{"id": c["id"], "name": str(c.get("name") or c["id"])[:60], "enabled": c.get("enabled") is True}
                 for c in raw["channels"] if isinstance(c, dict) and c.get("id") in ("channel1", "channel2")]
+    for channel in channels:
+        if channel["id"] != "channel2":
+            continue
+        source = next(c for c in raw["channels"] if isinstance(c, dict) and c.get("id") == "channel2")
+        countries = source.get("countries", [{"id": 187, "name": "美国"}])
+        channel["countries"] = [{"id": c["id"], "name": str(c.get("name") or c["id"])[:60]}
+                                for c in (countries if isinstance(countries, list) else [])
+                                if isinstance(c, dict) and type(c.get("id")) is int and c["id"] in (187, 16)]
+        valid = [c["id"] for c in channel["countries"]]
+        channel["default_country"] = source.get("default_country") if source.get("default_country") in valid else next(iter(valid), 187)
     if not channels:
         raise ValueError("missing channels")
     poll = raw.get("poll_seconds")
